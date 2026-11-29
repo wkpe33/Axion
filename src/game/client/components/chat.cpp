@@ -21,10 +21,12 @@
 #include <engine/shared/csv.h>
 #include <engine/textrender.h>
 
+#include <generated/client_data.h>
 #include <generated/protocol.h>
 #include <generated/protocol7.h>
 
 #include <game/client/animstate.h>
+#include <game/client/axion_ui.h>
 #include <game/client/components/censor.h>
 #include <game/client/ui_scrollregion.h>
 #include <game/client/components/scoreboard.h>
@@ -49,6 +51,7 @@ void CChat::CLine::Reset(CChat &This)
 	This.Graphics()->DeleteQuadContainer(m_QuadContainerIndex);
 	m_vGlyphs.clear(); m_SelectableText.clear(); m_Visible = false; m_aReplyName[0] = 0;
 	m_Initialized = false;
+	m_Axion = false;
 	m_Time = 0;
 	m_aText[0] = '\0';
 	m_aName[0] = '\0';
@@ -424,6 +427,12 @@ void CChat::RenderTranslateSettingsButton(const CUIRect &ButtonRect)
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
+bool CChat::AxionTargetAvailable() const
+{
+	return m_Mode == MODE_ALL && !m_SearchActive && g_Config.m_AxNetworkEnabled && g_Config.m_AxNetworkChat &&
+		Client()->State() == IClient::STATE_ONLINE && !GameClient()->m_Menus.IsActive();
+}
+
 bool CChat::OnInput(const IInput::CEvent &Event)
 {
 	const bool Demo = Client()->State() == IClient::STATE_DEMOPLAYBACK;
@@ -434,6 +443,17 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 	}
 	if(m_Mode == MODE_NONE && !(Demo && m_SearchActive))
 		return false;
+	const bool Pressed = (Event.m_Flags & IInput::FLAG_PRESS) != 0;
+	if(AxionTargetAvailable() && Pressed &&
+		((Event.m_Key == KEY_MOUSE_1 && m_AxionTargetRect.Inside(HistoryMouse())) ||
+			(Event.m_Key == KEY_TAB && (Input()->KeyIsPressed(KEY_LCTRL) || Input()->KeyIsPressed(KEY_RCTRL)))))
+	{
+		if(Event.m_Key == KEY_MOUSE_1)
+			g_Config.m_AxNetworkWriteAxion = HistoryMouse().x >= m_AxionTargetRect.x + m_AxionTargetRect.w / 2;
+		else
+			g_Config.m_AxNetworkWriteAxion ^= 1;
+		return true;
+	}
 	const bool PopupOpen = Ui()->IsPopupOpen(&m_TranslateSettingsPopupId);
 	if(PopupOpen && (Event.m_Flags & IInput::FLAG_PRESS) && Event.m_Key == KEY_ESCAPE)
 	{
@@ -508,6 +528,19 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 	}
 	else if(Event.m_Flags & IInput::FLAG_PRESS && (Event.m_Key == KEY_RETURN || Event.m_Key == KEY_KP_ENTER))
 	{
+		if(AxionTargetAvailable() && g_Config.m_AxNetworkWriteAxion)
+		{
+			if(!m_Input.IsEmpty() && !GameClient()->m_AxionNetwork.SendChat(m_Input.GetString()))
+			{
+				AddLine(CLIENT_MSG, 0, Localize("Could not send to Axion"));
+				return true;
+			}
+			m_pHistoryEntry = nullptr;
+			DisableMode();
+			GameClient()->OnRelease();
+			m_Input.Clear();
+			return true;
+		}
 		if(m_ServerCommandsNeedSorting)
 		{
 			std::sort(m_vServerCommands.begin(), m_vServerCommands.end());
@@ -529,6 +562,25 @@ bool CChat::OnInput(const IInput::CEvent &Event)
 	}
 	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_TAB)
 	{
+		if(AxionTargetAvailable() && g_Config.m_AxNetworkWriteAxion)
+		{
+			std::string Prefix(m_Input.GetString(), m_Input.GetCursorOffset());
+			const size_t Space = Prefix.find_last_of(' ');
+			const size_t Start = Space == std::string::npos ? 0 : Space + 1;
+			Prefix.erase(0, Start);
+			if(!Prefix.empty())
+			{
+				for(const auto &User : GameClient()->m_AxionNetwork.Users())
+				{
+					if(str_utf8_find_nocase(User.m_Name.c_str(), Prefix.c_str()) != User.m_Name.c_str())
+						continue;
+					const auto Replacement = User.m_Name + (Start == 0 ? ": " : " ");
+					m_Input.SetRange(Replacement.c_str(), Start, m_Input.GetCursorOffset());
+					break;
+				}
+			}
+			return true;
+		}
 		const bool ShiftPressed = Input()->ShiftIsPressed();
 
 		// fill the completion buffer
@@ -914,6 +966,30 @@ void CChat::StoreSave(const char *pText)
 	io_close(File);
 }
 
+void CChat::AddAxionLine(const char *pName, const char *pText)
+{
+	if(m_HistoryScroll > 0)
+		m_HistoryScroll = std::min(m_HistoryScroll + 1, MAX_LINES - 1);
+	m_CurrentLine = (m_CurrentLine + 1) % MAX_LINES;
+	CLine &Line = m_aLines[m_CurrentLine];
+	Line.Reset(*this);
+	Line.m_Initialized = true;
+	Line.m_Axion = true;
+	Line.m_Time = time();
+	Line.m_aYOffset[0] = -1.0f;
+	Line.m_aYOffset[1] = -1.0f;
+	Line.m_ClientId = SERVER_MSG;
+	Line.m_TeamNumber = 0;
+	Line.m_Team = false;
+	Line.m_Whisper = false;
+	Line.m_NameColor = -2;
+	Line.m_Highlighted = false;
+	Line.m_CustomColor = TextRender()->DefaultTextColor();
+	str_format(Line.m_aName, sizeof(Line.m_aName), "%s: ", pName);
+	str_copy(Line.m_aReplyName, pName);
+	str_copy(Line.m_aText, pText);
+}
+
 void CChat::AddLine(int ClientId, int Team, const char *pLine)
 {
 	if(*pLine == 0 ||
@@ -1258,7 +1334,7 @@ void CChat::OnPrepareLines(float y)
 			str_format(aCount, sizeof(aCount), " [%d]", Line.m_TimesRepeated + 1);
 
 		const char *pText = Line.m_aText;
-		if(Config()->m_ClStreamerMode && Line.m_ClientId == SERVER_MSG)
+		if(Config()->m_ClStreamerMode && Line.m_ClientId == SERVER_MSG && !Line.m_Axion)
 		{
 			if(str_startswith(Line.m_aText, "Team save in progress. You'll be able to load with '/load ") && str_endswith(Line.m_aText, "'"))
 			{
@@ -1320,6 +1396,8 @@ void CChat::OnPrepareLines(float y)
 				}
 			}
 
+			if(Line.m_Axion)
+				MeasureCursor.m_X += FontSize * 1.35f;
 			TextRender()->TextEx(&MeasureCursor, aClientId);
 			TextRender()->TextEx(&MeasureCursor, Line.m_aName);
 			if(Line.m_TimesRepeated > 0)
@@ -1400,6 +1478,9 @@ void CChat::OnPrepareLines(float y)
 				TextRender()->CreateOrAppendTextContainer(Line.m_TextContainerIndex, &LineCursor, "♥ ");
 			}
 		}
+
+		if(Line.m_Axion)
+			LineCursor.m_X += FontSize * 1.35f;
 
 		// render name
 		ColorRGBA NameColor;
@@ -1597,14 +1678,43 @@ void CChat::OnRender()
 		// TClient
 		InputCursor.m_LineWidth = std::max(Width - 190.0f, 190.0f);
 
-		if(m_Mode == MODE_ALL)
+		m_AxionTargetRect = {};
+		if(AxionTargetAvailable())
+		{
+			const bool SendToAxion = g_Config.m_AxNetworkWriteAxion != 0;
+			const float ToggleHeight = ScaledFontSize * 1.55f;
+			const float SegmentWidth = std::max(ScaledFontSize * 3.8f,
+				TextRender()->TextWidth(ScaledFontSize, Localize("Chat")) + ScaledFontSize);
+			const float ToggleWidth = SegmentWidth * 2.0f;
+			m_AxionTargetRect = {x, y - (ToggleHeight - ScaledFontSize) * 0.5f, ToggleWidth, ToggleHeight};
+			AxionUi::Surface(m_AxionTargetRect, AxionUi::Background.WithAlpha(0.88f), IGraphics::CORNER_ALL, 3.0f);
+			m_AxionTargetSlide = AxionUi::Animate(m_AxionTargetSlide, SendToAxion ? 1.0f : 0.0f,
+				Client()->RenderFrameTime(), !g_Config.m_AxReduceMotion);
+			CUIRect Selection = {x + SegmentWidth * m_AxionTargetSlide + 1.1f,
+				m_AxionTargetRect.y + 1.1f, SegmentWidth - 2.2f, ToggleHeight - 2.2f};
+			Selection.Draw(AxionUi::Active, IGraphics::CORNER_ALL, 2.2f);
+			CUIRect Chat, Axion;
+			m_AxionTargetRect.VSplitMid(&Chat, &Axion);
+			const char *pChat = Localize("Chat");
+			const float TextSize = ScaledFontSize * 0.91f;
+			TextRender()->TextColor(1, 1, 1, 1.0f - m_AxionTargetSlide * 0.24f);
+			TextRender()->Text(Chat.x + (Chat.w - TextRender()->TextWidth(TextSize, pChat)) * 0.5f, y, TextSize, pChat);
+			TextRender()->TextColor(TextRender()->DefaultTextColor());
+			AxionUi::Logo(Graphics(), g_pData->m_aImages[IMAGE_BANNER].m_Id, Axion, 0.5f,
+				0.76f + 0.24f * m_AxionTargetSlide, true);
+			InputCursor.SetPosition(vec2(x + ToggleWidth + ScaledFontSize * 0.55f, y));
+			if(SendToAxion)
+				GameClient()->m_AxionNetwork.Search("", 0);
+		}
+		else if(m_Mode == MODE_ALL)
 			TextRender()->TextEx(&InputCursor, Localize("All"));
 		else if(m_Mode == MODE_TEAM)
 			TextRender()->TextEx(&InputCursor, Localize("Team"));
 		else
 			TextRender()->TextEx(&InputCursor, Localize("Chat"));
 
-		TextRender()->TextEx(&InputCursor, ": ");
+		if(!AxionTargetAvailable())
+			TextRender()->TextEx(&InputCursor, ": ");
 
 		const float MessageMaxWidth = InputCursor.m_LineWidth - (InputCursor.m_X - InputCursor.m_StartX);
 		const CUIRect ClippingRect = {InputCursor.m_X, InputCursor.m_Y, MessageMaxWidth, 2.25f * InputCursor.m_FontSize};
@@ -1758,6 +1868,8 @@ void CChat::OnRender()
 				RenderTools()->RenderTee(pIdleState, &TeeRenderInfo, EMOTE_NORMAL, vec2(1, 0.1f), TeeRenderPos, Blend);
 			}
 
+			if(Line.m_Axion)
+				GameClient()->m_AxionNetwork.DrawBadge(x + RealMsgPaddingX, y + RealMsgPaddingY / 2.0f, FontSize(), Blend);
 			const ColorRGBA TextColor = TextRender()->DefaultTextColor().WithMultipliedAlpha(Blend);
 			const ColorRGBA TextOutlineColor = TextRender()->DefaultTextOutlineColor().WithMultipliedAlpha(Blend);
 			Line.m_Visible = true;

@@ -28,6 +28,7 @@
 #include <game/teamscore.h>
 
 // components
+#include "components/axion_network.h"
 #include "components/background.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
@@ -179,6 +180,7 @@ public:
 	CInfoMessages m_InfoMessages;
 	CCamera m_Camera;
 	CChat m_Chat;
+	CAxionNetwork m_AxionNetwork;
 	CCensor m_Censor;
 	CMotd m_Motd;
 	CBroadcast m_Broadcast;

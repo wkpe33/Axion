@@ -217,7 +217,7 @@ public:
 	// actions
 	virtual CUdpPortTest &UdpPortTest() = 0;
 	virtual bool StartUdpPortTest(const NETADDR &Server, const char *pPorts) = 0;
-	virtual void Connect(const char *pAddress, const char *pPassword = nullptr) = 0;
+	virtual void Connect(const char *pAddress, const char *pPassword = nullptr, bool ReusePassword = true) = 0;
 	virtual void Disconnect() = 0;
 
 	// dummy
@@ -292,6 +292,7 @@ public:
 
 	// TODO: Refactor: should redo this a bit i think, too many virtual calls
 	virtual int SnapNumItems(int SnapId) const = 0;
+	virtual int SnapshotLocalClientId(bool Dummy) const = 0;
 	virtual const void *SnapFindItem(int SnapId, int Type, int Id) const = 0;
 	virtual CSnapItem SnapGetItem(int SnapId, int Index) const = 0;
 

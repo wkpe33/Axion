@@ -1063,7 +1063,14 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 								break;
 							}
 				}
-				if(ClientBadge != EPlayerClient::UNKNOWN)
+				auto &Axion = GameClient()->m_AxionNetwork;
+				if(Axion.HasBadge(pInfo->m_ClientId, ClientData.m_aName))
+				{
+					const float Size = FontSize * 0.9f;
+					Axion.DrawBadge(NameTextOffset, Row.y + (Row.h - Size) / 2, Size);
+					NameTextOffset += Size + FontSize * 0.22f;
+				}
+				else if(ClientBadge != EPlayerClient::UNKNOWN)
 				{
 					const float Size = FontSize * 0.9f;
 					const bool Fake = ClientBadge == EPlayerClient::FAKE_BEST_CLIENT;

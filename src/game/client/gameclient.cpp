@@ -186,6 +186,7 @@ void CGameClient::OnConsoleInit()
 					      &m_AxionOverlay,
 					      &m_Motd,
 					      &m_Menus,
+					      &m_AxionNetwork,
 					      &m_Tooltips,
 					      &m_Scripting, // TClient
 					      &m_KeyBinder,
@@ -196,6 +197,7 @@ void CGameClient::OnConsoleInit()
 	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
+						  &m_AxionNetwork,
 						  &m_AxionOverlay,
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
 						  &m_Scoreboard,

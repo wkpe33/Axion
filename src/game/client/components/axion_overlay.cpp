@@ -675,7 +675,7 @@ void CAxionOverlay::OnRender()
 		m_MusicRect = {};
 	if(m_Editing)
 		RenderEditor(W);
-	if(Interactive)
+	if(Interactive && !GameClient()->m_AxionNetwork.DrawsInviteCursor())
 		RenderTools()->RenderCursor(m_Mouse, 12);
 	Graphics()->MapScreen(Screen);
 	m_Press = false;

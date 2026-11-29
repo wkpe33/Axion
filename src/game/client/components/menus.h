@@ -213,6 +213,7 @@ protected:
 	bool m_ForceRefreshLanPage = false;
 
 	char m_aNextServer[256];
+	bool m_NextServerReusePassword = true;
 
 	// images
 	struct CMenuImage
@@ -565,7 +566,7 @@ protected:
 	static CUi::EPopupMenuFunctionResult PopupUdpPortTest(void *pContext, CUIRect View, bool Active);
 	void RenderServerbrowserUdpTest(CUIRect View);
 	void RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItemActivated);
-	void Connect(const char *pAddress);
+	void Connect(const char *pAddress, bool ReusePassword = true);
 	void PopupConfirmSwitchServer();
 	void RenderServerbrowserFilters(CUIRect View);
 	void ResetServerbrowserFilters();
@@ -624,6 +625,9 @@ protected:
 	// found in menus_settings_credits.cpp
 	void RenderSettingsCredits(CUIRect MainView);
 	void RenderSettingsAxion(CUIRect MainView);
+	void RenderAxionInviteButton(CUIRect &Bar);
+	static CUi::EPopupMenuFunctionResult PopupAxionInvite(void *pContext, CUIRect View, bool Active);
+	SPopupMenuId m_AxionInvitePopup;
 
 	// found in menus_settings_ddnet.cpp
 	void RenderSettingsDDNet(CUIRect MainView);
@@ -717,6 +721,7 @@ public:
 
 	bool IsActive() const { return m_MenuActive; }
 	void SetActive(bool Active);
+	void ConnectAxionInvite(const char *pAddress);
 
 	void OnInterfacesInit(CGameClient *pClient) override;
 	void OnInit() override;

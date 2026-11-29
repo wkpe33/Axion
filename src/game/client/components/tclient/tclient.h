@@ -60,7 +60,7 @@ public:
 	void FinishTClientInfo();
 	void ResetTClientInfoTask();
 	bool NeedUpdate();
-	static constexpr const char *AXION_UPDATE_VERSION = "1.7.1";
+	static constexpr const char *AXION_UPDATE_VERSION = "1.7.2";
 
 	void RenderMiniVoteHud();
 	void RenderCenterLines();

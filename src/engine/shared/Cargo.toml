@@ -12,8 +12,11 @@ path = "lib.rs"
 
 [features]
 vulkan-presentation = ["dep:ash"]
+axion-websocket = ["dep:tungstenite", "dep:rustls"]
 
 [dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"], optional = true }
 ash = { version = "0.38", default-features = false, features = ["std"], optional = true }
 ddnet-base = { path = "../../base" }
 ddnet-engine = { path = ".." }

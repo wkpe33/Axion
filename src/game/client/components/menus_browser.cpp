@@ -982,22 +982,31 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 	}
 }
 
-void CMenus::Connect(const char *pAddress)
+void CMenus::Connect(const char *pAddress, bool ReusePassword)
 {
 	if(Client()->State() == IClient::STATE_ONLINE && GameClient()->CurrentRaceTime() / 60 >= g_Config.m_ClConfirmDisconnectTime && g_Config.m_ClConfirmDisconnectTime >= 0)
 	{
 		str_copy(m_aNextServer, pAddress);
+		m_NextServerReusePassword = ReusePassword;
 		PopupConfirm(Localize("Disconnect"), Localize("Are you sure that you want to disconnect and switch to a different server?"), Localize("Yes"), Localize("No"), &CMenus::PopupConfirmSwitchServer);
 	}
 	else
 	{
-		Client()->Connect(pAddress);
+		Client()->Connect(pAddress, nullptr, ReusePassword);
 	}
+}
+
+void CMenus::ConnectAxionInvite(const char *pAddress)
+{
+	if(Client()->State() == IClient::STATE_ONLINE && g_Config.m_ClConfirmDisconnectTime >= 0 &&
+		GameClient()->CurrentRaceTime() / 60 >= g_Config.m_ClConfirmDisconnectTime)
+		SetActive(true);
+	Connect(pAddress, false);
 }
 
 void CMenus::PopupConfirmSwitchServer()
 {
-	Client()->Connect(m_aNextServer);
+	Client()->Connect(m_aNextServer, nullptr, m_NextServerReusePassword);
 }
 
 void CMenus::RenderServerbrowserFilters(CUIRect View)

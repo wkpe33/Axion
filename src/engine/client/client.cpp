@@ -650,7 +650,7 @@ void CClient::GenerateTimeoutCodes(const NETADDR *pAddrs, int NumAddrs)
 	}
 }
 
-void CClient::Connect(const char *pAddress, const char *pPassword)
+void CClient::Connect(const char *pAddress, const char *pPassword, bool ReusePassword)
 {
 	// Disconnect will not change the state if we are already quitting/restarting
 	if(m_State == IClient::STATE_QUITTING || m_State == IClient::STATE_RESTARTING)
@@ -705,7 +705,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 		net_addr_str(&NextAddr, aNextAddr, sizeof(aNextAddr), true);
 		log_debug("client", "resolved connect address '%s' to %s", aBuffer, aNextAddr);
 
-		if(NextAddr == LastAddr)
+		if(ReusePassword && NextAddr == LastAddr)
 		{
 			m_SendPassword = true;
 		}
@@ -731,6 +731,8 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 	ServerInfoRequest();
 
 	// TClient
+	if(!ReusePassword)
+		m_SendPassword = false;
 	// If user has manually specified password don't run autoexec
 	if(!m_SendPassword)
 	{
@@ -739,7 +741,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 	}
 	m_pGameClient->SetConnectInfo(nullptr);
 
-	if(m_SendPassword)
+	if(ReusePassword && m_SendPassword)
 	{
 		str_copy(m_aPassword, g_Config.m_Password);
 		m_SendPassword = false;
@@ -753,6 +755,7 @@ void CClient::Connect(const char *pAddress, const char *pPassword)
 		str_copy(m_aPassword, pPassword);
 	}
 
+	m_SendPassword = false;
 	m_CanReceiveServerCapabilities = true;
 
 	m_Sixup = OnlySixup;
@@ -982,6 +985,25 @@ int CClient::SnapNumItems(int SnapId) const
 	if(!m_aapSnapshots[g_Config.m_ClDummy][SnapId])
 		return 0;
 	return m_aapSnapshots[g_Config.m_ClDummy][SnapId]->m_pAltSnap->NumItems();
+}
+
+int CClient::SnapshotLocalClientId(bool Dummy) const
+{
+	const auto *pHolder = m_aapSnapshots[Dummy][SNAP_CURRENT];
+	if(!pHolder || !pHolder->m_pAltSnap)
+		return -1;
+	const CSnapshot *pSnapshot = pHolder->m_pAltSnap;
+	for(int Index = 0; Index < pSnapshot->NumItems(); ++Index)
+	{
+		if(pSnapshot->GetItemType(Index) != NETOBJTYPE_PLAYERINFO ||
+			pSnapshot->GetItemSize(Index) < static_cast<int>(sizeof(CNetObj_PlayerInfo)))
+			continue;
+		CNetObj_PlayerInfo Info;
+		mem_copy(&Info, pSnapshot->GetItem(Index)->Data(), sizeof(Info));
+		if(Info.m_Local)
+			return Info.m_ClientId;
+	}
+	return -1;
 }
 
 void CClient::SnapSetStaticsize(int ItemType, int Size)

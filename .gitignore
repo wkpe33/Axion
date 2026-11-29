@@ -161,3 +161,6 @@ tags
 
 # TClient
 !steam_api.dll
+
+# Axion per-installation credentials
+axion-installation-*.key

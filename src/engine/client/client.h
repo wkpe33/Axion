@@ -356,7 +356,7 @@ public:
 
 	CUdpPortTest &UdpPortTest() override { return m_UdpPortTest; }
 	bool StartUdpPortTest(const NETADDR &Server, const char *pPorts) override;
-	void Connect(const char *pAddress, const char *pPassword = nullptr) override;
+	void Connect(const char *pAddress, const char *pPassword = nullptr, bool ReusePassword = true) override;
 	void DisconnectWithReason(const char *pReason);
 	void Disconnect() override;
 
@@ -380,6 +380,7 @@ public:
 	int GetPredictionTick() override;
 	const void *SnapFindItem(int SnapId, int Type, int Id) const override;
 	int SnapNumItems(int SnapId) const override;
+	int SnapshotLocalClientId(bool Dummy) const override;
 	void SnapSetStaticsize(int ItemType, int Size) override;
 	void SnapSetStaticsize7(int ItemType, int Size) override;
 
