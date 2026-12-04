@@ -658,7 +658,7 @@ void CScoreboard::RenderSpectators(CUIRect Spectators)
 				m_ScoreboardPopupContext.m_IsSpectating = true;
 
 				Ui()->DoPopupMenu(&m_ScoreboardPopupContext, Ui()->MouseX(), Ui()->MouseY(), 346.0f,
-					PlayerPanelHeight(6) + 10.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render, s_PlayerMenuStyle);
+					PlayerPanelHeight(7) + 10.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render, s_PlayerMenuStyle);
 			}
 
 			if(Ui()->HotItem() == &m_aPlayers[pInfo->m_ClientId].m_PlayerButtonId ||
@@ -937,7 +937,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 					m_ScoreboardPopupContext.m_IsSpectating = false;
 
 					Ui()->DoPopupMenu(&m_ScoreboardPopupContext, Ui()->MouseX(), Ui()->MouseY(), 346.0f,
-						PlayerPanelHeight(6) + 10.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render, s_PlayerMenuStyle);
+						PlayerPanelHeight(7) + 10.0f, &m_ScoreboardPopupContext, CScoreboardPopupContext::Render, s_PlayerMenuStyle);
 				}
 
 				if(Ui()->HotItem() == &Player.m_PlayerButtonId ||
@@ -1472,7 +1472,7 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 	View.VSplitRight(7, &View, nullptr);
 	const int TargetTeam = pGame->m_Teams.Team(p->m_ClientId);
 	const bool ShowJoin = TargetTeam > 0 && TargetTeam < TEAM_SUPER;
-	View.h = PlayerPanelHeight(ShowJoin ? 6 : 5);
+	View.h = PlayerPanelHeight(ShowJoin ? 7 : 6);
 	const auto Panel = [](CUIRect &Rect, float Opacity) {
 		Rect.Draw(ColorRGBA(0.38f, 0.38f, 0.38f, Opacity), IGraphics::CORNER_ALL, 6);
 		Rect.Margin(0.7f, &Rect);
@@ -1596,12 +1596,13 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 	const bool Other = Local != p->m_ClientId;
 	char aJoin[48];
 	str_format(aJoin, sizeof(aJoin), "Join Team %d", TargetTeam);
-	const char *apLabels[] = {aJoin, "Copy Nickname", "Copy Skin", Player.m_Friend ? "Remove Friend" : "Add Friend", "Spectate", Player.m_ChatIgnore ? "Unmute" : "Mute"};
-	bool aEnabled[] = {Live && TeamServer && Other && TargetTeam > 0 && TargetTeam < TEAM_SUPER && TargetTeam != LocalTeam,
+	const char *apLabels[] = {"Invite to Team", aJoin, "Copy Nickname", "Copy Skin", Player.m_Friend ? "Remove Friend" : "Add Friend", "Spectate", Player.m_ChatIgnore ? "Unmute" : "Mute"};
+	bool aEnabled[] = {Live && TeamServer && Other && LocalTeam > 0 && LocalTeam < TEAM_SUPER && LocalTeam != TargetTeam,
+		Live && TeamServer && Other && TargetTeam > 0 && TargetTeam < TEAM_SUPER && TargetTeam != LocalTeam,
 		true, Live, Other, Other && (pGame->m_Snap.m_SpecInfo.m_Active || TeamServer), Other};
 	for(int Index = 0; Index < static_cast<int>(std::size(apLabels)); ++Index)
 	{
-		if(Index == 0 && !ShowJoin)
+		if(Index == 1 && !ShowJoin)
 			continue;
 		CUIRect Button;
 		View.HSplitTop(PlayerActionHeight, &Button, &View);
@@ -1616,11 +1617,15 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 		switch(Index)
 		{
 		case 0:
+			str_format(aCommand, sizeof(aCommand), "/invite %s", Player.m_aName);
+			pGame->m_Chat.SendChat(0, aCommand);
+			break;
+		case 1:
 			str_format(aCommand, sizeof(aCommand), "/team %d", TargetTeam);
 			pGame->m_Chat.SendChat(0, aCommand);
 			break;
-		case 1: pScore->Input()->SetClipboardText(Player.m_aName); break;
-		case 2:
+		case 2: pScore->Input()->SetClipboardText(Player.m_aName); break;
+		case 3:
 			if(pScore->Client()->IsSixup())
 			{
 				const auto &Skin = Player.m_aSixup[g_Config.m_ClDummy];
@@ -1650,14 +1655,14 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 			else
 				pGame->SendInfo(false);
 			break;
-		case 3:
+		case 4:
 			if(Player.m_Friend)
 				pGame->Friends()->RemoveFriend(Player.m_aName, Player.m_aClan);
 			else
 				pGame->Friends()->AddFriend(Player.m_aName, Player.m_aClan);
 			Player.m_Friend = !Player.m_Friend;
 			break;
-		case 4:
+		case 5:
 			if(pGame->m_Snap.m_SpecInfo.m_Active)
 				pGame->m_Spectator.Spectate(p->m_ClientId);
 			else
@@ -1666,7 +1671,7 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 				pGame->m_Chat.SendChat(0, aCommand);
 			}
 			break;
-		case 5: Player.m_ChatIgnore ^= 1; break;
+		case 6: Player.m_ChatIgnore ^= 1; break;
 		}
 		p->m_Closing = true;
 	}

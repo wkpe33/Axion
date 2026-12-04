@@ -346,7 +346,7 @@ CUi::EPopupMenuFunctionResult CChat::PopupTranslateSettings(void *pContext, CUIR
 		View.HSplitTop(RowHeight, &Pair, &View);
 		Pair.VSplitLeft((Pair.w - 20.0f) / 2.0f, &Source, &Pair);
 		Pair.VSplitLeft(20.0f, &Arrow, &Target);
-		pChat->Ui()->DoLabel(&Arrow, "в†’", FontSize, TEXTALIGN_MC);
+		pChat->Ui()->DoLabel(&Arrow, "\u2192", FontSize, TEXTALIGN_MC);
 		const int SourceIndex = TranslateLanguageIndex(s_vSourceLanguages, pSource);
 		const int NewSourceIndex = pChat->Ui()->DoDropDown(&Source, SourceIndex, SourceNames.data(), SourceNames.size(), SourceState);
 		if(NewSourceIndex != SourceIndex)
@@ -1081,7 +1081,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 	}
 	else if(CurrentLine.m_ClientId == CLIENT_MSG)
 	{
-		str_copy(CurrentLine.m_aName, "вЂ” ");
+		str_copy(CurrentLine.m_aName, "\u2014 ");
 	}
 	else
 	{
@@ -1104,7 +1104,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 
 		if(Team == TEAM_WHISPER_SEND)
 		{
-			str_copy(CurrentLine.m_aName, "в†’");
+			str_copy(CurrentLine.m_aName, "\u2192");
 			if(LineAuthor.m_Active)
 			{
 				str_append(CurrentLine.m_aName, " ");
@@ -1116,7 +1116,7 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 		}
 		else if(Team == TEAM_WHISPER_RECV)
 		{
-			str_copy(CurrentLine.m_aName, "в†ђ");
+			str_copy(CurrentLine.m_aName, "\u2190");
 			if(LineAuthor.m_Active)
 			{
 				str_append(CurrentLine.m_aName, " ");
@@ -1317,7 +1317,7 @@ void CChat::OnPrepareLines(float y)
 
 				if(Line.m_Friend && g_Config.m_ClMessageFriend)
 				{
-					TextRender()->TextEx(&MeasureCursor, "в™Ґ ");
+					TextRender()->TextEx(&MeasureCursor, "\u2665 ");
 				}
 			}
 
@@ -1398,7 +1398,7 @@ void CChat::OnPrepareLines(float y)
 			if(Line.m_Friend && g_Config.m_ClMessageFriend)
 			{
 				TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClMessageFriendColor)).WithAlpha(1.0f));
-				TextRender()->CreateOrAppendTextContainer(Line.m_TextContainerIndex, &LineCursor, "в™Ґ ");
+				TextRender()->CreateOrAppendTextContainer(Line.m_TextContainerIndex, &LineCursor, "\u2665 ");
 			}
 		}
 
