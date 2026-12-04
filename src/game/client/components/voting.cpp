@@ -28,9 +28,6 @@ void CVoting::ConVote(IConsole::IResult *pResult, void *pUserData)
 	const bool Yes = str_comp_nocase(pResult->GetString(0), "yes") == 0;
 	if(!Yes && str_comp_nocase(pResult->GetString(0), "no") != 0)
 		return;
-	if(g_Config.m_AxInvitationVoteBinds && !pSelf->IsVoting() &&
-		pSelf->GameClient()->m_AxionOverlay.RespondToInvitation(Yes))
-		return;
 	pSelf->Vote(Yes ? 1 : -1);
 }
 

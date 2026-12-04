@@ -996,14 +996,6 @@ void CMenus::Connect(const char *pAddress, bool ReusePassword)
 	}
 }
 
-void CMenus::ConnectAxionInvite(const char *pAddress)
-{
-	if(Client()->State() == IClient::STATE_ONLINE && g_Config.m_ClConfirmDisconnectTime >= 0 &&
-		GameClient()->CurrentRaceTime() / 60 >= g_Config.m_ClConfirmDisconnectTime)
-		SetActive(true);
-	Connect(pAddress, false);
-}
-
 void CMenus::PopupConfirmSwitchServer()
 {
 	Client()->Connect(m_aNextServer, nullptr, m_NextServerReusePassword);

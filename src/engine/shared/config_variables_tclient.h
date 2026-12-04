@@ -308,13 +308,4 @@ MACRO_CONFIG_INT(AxMenuParallax, ax_menu_parallax, 35, 0, 100, CFGFLAG_CLIENT | 
 MACRO_CONFIG_INT(AxStartupAnimation, ax_startup_animation, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate client startup")
 MACRO_CONFIG_INT(AxUiAnimations, ax_ui_animations, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate menu controls")
 
-MACRO_CONFIG_INT(AxNetworkEnabled, ax_network_enabled, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable the Axion online service and share your current DDNet presence")
-MACRO_CONFIG_INT(AxNetworkBadges, ax_network_badges, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Axion badges in the scoreboard")
-MACRO_CONFIG_INT(AxNetworkInvites, ax_network_invites, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Receive Axion invitations")
-MACRO_CONFIG_INT(AxNetworkNotifications, ax_network_notifications, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show Axion invitation notifications")
-MACRO_CONFIG_INT(AxNetworkChat, ax_network_chat, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable Axion Chat")
-MACRO_CONFIG_INT(AxNetworkWriteAxion, ax_network_write_axion, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Select Axion as the destination of the ordinary all-chat input")
-MACRO_CONFIG_STR(AxNetworkBlocked, ax_network_blocked, 1089, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Axion installation IDs blocked from sending invitations")
-MACRO_CONFIG_STR(AxNetworkMuted, ax_network_muted, 1089, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Axion installation IDs muted in the chat")
-MACRO_CONFIG_STR(AxBackendUrl, ax_backend_url, 160, "wss://166.0.28.230/v1/ws", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Axion Backend WSS endpoint with a numeric IP and trusted TLS")
 MACRO_CONFIG_INT(AxRedesignedMenu, ax_redesigned_menu, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use redesigned Axion menus")

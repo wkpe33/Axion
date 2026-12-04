@@ -146,7 +146,6 @@ TEST_F(AxionPresentationTest, ConfigRoundTripClampsAndPreservesUnrelatedValues)
 #include <engine/shared/axion_presentation_catalog.h>
 #undef AXION_EFFECT
 #undef AXION_SOUND
-	Console->ExecuteLine("ax_hud_invitation_x 1234; ax_hud_invitation_y 5678", -1);
 	Console->ExecuteLine("ax_entities_background_preset MyPreset", -1);
 	ASSERT_TRUE(Config->Save());
 	SetUp();
@@ -166,8 +165,6 @@ TEST_F(AxionPresentationTest, ConfigRoundTripClampsAndPreservesUnrelatedValues)
 #undef AXION_SOUND
 	EXPECT_EQ(g_Config.m_UiMousesens, 137);
 	EXPECT_STREQ(g_Config.m_AxEntitiesBackgroundPreset, "MyPreset");
-	EXPECT_EQ(g_Config.m_AxHudInvitationX, 1234);
-	EXPECT_EQ(g_Config.m_AxHudInvitationY, 5678);
 }
 
 TEST(AxionCursor, MenuAndHudHaveIdenticalPhysicalSpeedAtEveryWindowSize)

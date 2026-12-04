@@ -173,6 +173,23 @@ void CMenus::RenderSettingsAxion(CUIRect View)
 			Check(Panel, Localize("Show jumps indicator"), g_Config.m_ClShowhudJumpsIndicator);
 		}
 
+		Panel = BeginPanel(Left, 232.0f, Localize("Timer Player"));
+		Check(Panel, Localize("Enable Timer Player"), g_Config.m_AxTimerPlayer);
+		Check(Panel, Localize("Music controls"), g_Config.m_AxTimerMusic);
+		Check(Panel, Localize("Animate Timer Player"), g_Config.m_AxTimerAnimate);
+		const auto TimerSlider = [&](int &Value, const char *pLabel, int Min, int Max, const char *pSuffix) {
+			Panel.HSplitTop(22.0f, &Row, &Panel);
+			Ui()->DoScrollbarOption(&Value, &Value, &Row, pLabel, Min, Max, &CUi::ms_LinearScrollbarScale, 0, pSuffix);
+		};
+		TimerSlider(g_Config.m_AxTimerSize, Localize("Panel size"), 65, 160, "%");
+		TimerSlider(g_Config.m_AxTimerOpacity, Localize("Opacity"), 15, 100, "%");
+		TimerSlider(g_Config.m_AxTimerRadius, Localize("Corner rounding"), 0, 75, "");
+		TimerSlider(g_Config.m_AxTimerLogoSize, Localize("Logo size"), 55, 145, "%");
+		Panel.HSplitTop(22.0f, &Row, &Panel);
+		static CButtonContainer s_TimerPosition;
+		if(DoButton_Menu(&s_TimerPosition, Localize("Move timer in HUD editor"), 0, &Row))
+			GameClient()->m_AxionOverlay.Edit();
+
 		Panel = BeginPanel(Right, g_Config.m_BcCustomAspectRatioMode == 2 ? 176.0f : 124.0f, "Aspect Ratio");
 		CUIRect Control = LabeledRow(Panel, Localize("Preset"));
 		const char *apRatios[] = {Localize("Native"), "5:4", "4:3", "3:2", "16:9", "16:10", Localize("Custom")};
@@ -253,9 +270,8 @@ void CMenus::RenderSettingsAxion(CUIRect View)
 		Panel.HSplitTop(22, &Row, &Panel);
 		if(DoButton_Menu(&s_Sounds, Localize("Sounds"), 0, &Row))
 			m_AxionMiscPanel = 2;
-		Panel = BeginPanel(Right, 94.0f, Localize("Chat"));
+		Panel = BeginPanel(Right, 66.0f, Localize("Chat"));
 		Check(Panel, Localize("Silent typing"), g_Config.m_BcSilentTyping);
-		Check(Panel, Localize("Use vote binds for team invitations"), g_Config.m_AxInvitationVoteBinds);
 		Panel = BeginPanel(Right, 66.0f, "HUD");
 		Check(Panel, Localize("Show spectator names"), g_Config.m_AxSpectatorNames);
 		Panel = BeginPanel(Right, 278.0f, Localize("Animated menu"));

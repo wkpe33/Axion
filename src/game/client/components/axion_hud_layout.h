@@ -34,13 +34,12 @@ namespace AxionHud
 		FROZEN,
 		FROZENTEXT,
 		LAST,
-		INVITATION,
 		SCOREBOARD,
 		COUNT
 	};
 	inline const char *Name(EModule Module)
 	{
-		static const char *apNames[] = {"Health / ammo", "Jumps", "DDRace abilities", "Game timer", "Score", "Movement", "Spectator count", "Dummy actions", "FPS / prediction", "Local time", "Notifications", "Race / finish time", "Records", "Voting", "Chat", "Killfeed", "Broadcast", "Status bar", "Spectator HUD", "Timer / music player", "Debug information", "Frozen team", "Frozen count", "Last player", "Team invitation", "Scoreboard"};
+		static const char *apNames[] = {"Health / ammo", "Jumps", "DDRace abilities", "Game timer", "Score", "Movement", "Spectator count", "Dummy actions", "FPS / prediction", "Local time", "Notifications", "Race / finish time", "Records", "Voting", "Chat", "Killfeed", "Broadcast", "Status bar", "Spectator HUD", "Timer / music player", "Debug information", "Frozen team", "Frozen count", "Last player", "Scoreboard"};
 		return apNames[Module];
 	}
 	inline int &X(EModule Module)
@@ -71,7 +70,6 @@ namespace AxionHud
 		case FROZEN: return g_Config.m_AxionHudFrozenX;
 		case FROZENTEXT: return g_Config.m_AxionHudFrozenTextX;
 		case LAST: return g_Config.m_AxionHudLastX;
-		case INVITATION: return g_Config.m_AxHudInvitationX;
 		case SCOREBOARD: return g_Config.m_AxHudScoreboardX;
 		default: return g_Config.m_AxionHudMusicX;
 		}
@@ -104,7 +102,6 @@ namespace AxionHud
 		case FROZEN: return g_Config.m_AxionHudFrozenY;
 		case FROZENTEXT: return g_Config.m_AxionHudFrozenTextY;
 		case LAST: return g_Config.m_AxionHudLastY;
-		case INVITATION: return g_Config.m_AxHudInvitationY;
 		case SCOREBOARD: return g_Config.m_AxHudScoreboardY;
 		default: return g_Config.m_AxionHudMusicY;
 		}
@@ -141,7 +138,6 @@ namespace AxionHud
 		case FROZEN: return {W / 2 + 32, 0, 100, 25};
 		case FROZENTEXT: return {W / 2 - 25, 12, 50, 12};
 		case LAST: return {g_Config.m_TcNotifyWhenLastX * W / 100.0f, g_Config.m_TcNotifyWhenLastY * H / 100.0f, 90, 20};
-		case INVITATION: return {W / 2 - 95, std::max((float)10,66/10.0f+4)+3, 190, 11};
 		case SCOREBOARD: return {W / 2 - 187.5f, 37.5f, 375.0f, 245.0f};
 		default: return {0, 0, 40, 12};
 		}

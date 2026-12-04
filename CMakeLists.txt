@@ -1044,7 +1044,6 @@ set_glob(RUST_ENGINE_INTERFACE GLOB "rs;toml" src/engine
 set_glob(RUST_ENGINE_SHARED GLOB_RECURSE "rs;toml" src/engine/shared
   # tidy-alphabetical-start
   Cargo.toml
-  axion_websocket.rs
   build.rs
   config.rs
   lib.rs
@@ -1160,10 +1159,6 @@ if(CMAKE_OSX_ARCHITECTURES AND TARGET_OS STREQUAL "mac")
   endforeach()
 endif()
 
-if(CLIENT AND NOT TARGET_OS STREQUAL "emscripten")
-  list(APPEND CARGO_BUILD --features ddnet-engine-shared/axion-websocket)
-  list(APPEND CARGO_TEST --features ddnet-engine-shared/axion-websocket)
-endif()
 
 if(CLIENT AND VULKAN)
   list(APPEND CARGO_BUILD --features ddnet-engine-shared/vulkan-presentation)
@@ -1386,7 +1381,6 @@ set(EXPECTED_DATA
   censorlist.txt
   communityicons/none.png
   axion/menu_logo.png
-  axion/network_badge.png
   countryflags/AD.png
   countryflags/AE.png
   countryflags/AF.png
@@ -2462,7 +2456,6 @@ set_src(ENGINE_SHARED GLOB_RECURSE src/engine/shared
   compression.h
   config.cpp
   axion_presentation_catalog.h
-  axion_invitation.h
   axion_cursor.h
   axion_background_presets.cpp
   axion_background_presets.h
@@ -2793,8 +2786,6 @@ if(CLIENT)
     axion_ui.h
     component.cpp
     component.h
-    components/axion_network.cpp
-    components/axion_network.h
     components/background.cpp
     components/background.h
     components/binds.cpp

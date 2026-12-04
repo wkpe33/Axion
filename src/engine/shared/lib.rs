@@ -14,8 +14,6 @@
 #[cfg(test)]
 extern crate ddnet_test;
 
-#[cfg(feature = "axion-websocket")]
-mod axion_websocket;
 mod config;
 mod rust_version;
 #[cfg(feature = "vulkan-presentation")]

@@ -7,8 +7,9 @@
 
 #include <engine/font_icons.h>
 #include <engine/shared/axion_cursor.h>
-#include <engine/shared/axion_invitation.h>
 #include <engine/textrender.h>
+
+#include <generated/client_data.h>
 
 #include <game/client/gameclient.h>
 #include <game/client/animstate.h>
@@ -22,9 +23,7 @@
 
 namespace
 {
-constexpr float MUSIC_PANEL_WIDTH = 88.0f;
-constexpr float MUSIC_PANEL_HEIGHT = 33.0f;
-constexpr float MUSIC_PANEL_GAP = 6.5f;
+constexpr float TIMER_CONTROL_HEIGHT = 12.0f;
 
 // Geometry antialiasing: one physical-pixel alpha fringe, independent of MSAA.
 void DrawSmoothPanel(IGraphics *pGraphics, const CUIRect &Rect, ColorRGBA Color, float Radius, int Container = -1)
@@ -100,18 +99,20 @@ void CAxionOverlay::ResetInteraction()
 	m_Editing = m_Interactive = m_Down = m_Press = m_VolumeDrag = false;
 	m_Drag = -1;
 	m_MusicRect = {};
+	m_Expansion = 0;
 }
 
 void CAxionOverlay::OnReset()
 {
 	ResetInteraction();
-	for(auto &Invitation : m_aInvitations)
-		Invitation = {};
 }
 void CAxionOverlay::OnStateChange(int NewState, int)
 {
-	if(m_pMedia)
-		m_pMedia->SetEnabled(NewState == IClient::STATE_ONLINE || NewState == IClient::STATE_DEMOPLAYBACK);
+	if(m_pMedia && NewState != IClient::STATE_ONLINE && NewState != IClient::STATE_DEMOPLAYBACK)
+	{
+		m_pMedia->SetEnabled(false);
+		m_MediaEnabled = false;
+	}
 	if(NewState != IClient::STATE_ONLINE)
 		OnReset();
 }
@@ -123,38 +124,8 @@ void CAxionOverlay::OnWindowResize()
 void CAxionOverlay::OnShutdown()
 {
 	m_pMedia.reset();
-	Graphics()->DeleteQuadContainer(m_TimerPanel.m_Container);
 	Graphics()->DeleteQuadContainer(m_TeamPanel.m_Container);
 	TextRender()->DeleteTextContainer(m_TimerTextContainer);
-}
-void CAxionOverlay::NotifyTeamInvitation(const char *pMessage, int Connection)
-{
-	if(Client()->State() != IClient::STATE_ONLINE || !GameClient()->m_GameInfo.m_EntitiesDDRace || Connection < 0 || Connection > 1)
-		return;
-	SAxionInvitation Parsed;
-	if(!AxionParseInvitation(pMessage, Parsed, MAX_CLIENTS) || Parsed.m_Name.size() >= sizeof(m_aInvitations[0].m_aName))
-		return;
-	int Inviter = -1;
-	for(int Id = 0; Id < MAX_CLIENTS; ++Id)
-	{
-		const auto &Player = GameClient()->m_aClients[Id];
-		if(Player.m_Active && Parsed.m_Name == Player.m_aName && GameClient()->m_Teams.Team(Id) == Parsed.m_Team)
-		{
-			if(Inviter != -1)
-				return; // Ambiguous nickname: don't guess.
-			Inviter = Id;
-		}
-	}
-	if(Inviter < 0)
-		return;
-	auto &Invitation = m_aInvitations[Connection];
-	if(Invitation.m_Inviter == Inviter && Invitation.m_Team == Parsed.m_Team && time() < Invitation.m_Expires)
-		return;
-	Invitation = {};
-	Invitation.m_Inviter = Inviter;
-	Invitation.m_Team = Parsed.m_Team;
-	str_copy(Invitation.m_aName, GameClient()->m_aClients[Inviter].m_aName);
-	Invitation.m_Expires = time() + 10 * time_freq();
 }
 void CAxionOverlay::UpdateTimerText()
 {
@@ -164,7 +135,12 @@ void CAxionOverlay::UpdateTimerText()
 		str_copy(aTime, Localize("Sudden Death"));
 	else
 		str_time(Timer.m_Seconds * 100, ETimeFormat::DAYS, aTime, sizeof(aTime));
-	const float Font = 66 / 10.0f;
+	if(g_Config.m_AxTimerPlayer && Timer.m_Valid && !Timer.m_SuddenDeath)
+	{
+		const auto Length = str_length(aTime);
+		str_format(aTime + Length, sizeof(aTime) - Length, ".%d", Timer.m_Tenth);
+	}
+	const float Font = 6.6f * (g_Config.m_AxTimerPlayer ? g_Config.m_AxTimerSize / 100.0f : 1.0f);
 	if(str_comp(m_aTimerText, aTime) != 0 || Font != m_TimerFont || !m_TimerTextContainer.Valid())
 	{
 		str_copy(m_aTimerText, aTime);
@@ -179,7 +155,7 @@ void CAxionOverlay::UpdateTimerText()
 void CAxionOverlay::DrawTimerText(const CUIRect &Rect, ColorRGBA Color)
 {
 	const auto Timer = AxionGameTimer(GameClient()->m_Snap.m_pGameInfoObj, Client()->GameTick(g_Config.m_ClDummy), Client()->GameTickSpeed());
-	if(Timer.m_Warning)
+	if(Timer.m_Warning && !g_Config.m_AxTimerPlayer)
 		Color = {1, 0.25f, 0.25f, Timer.m_Urgent && (2 * time() / time_freq()) % 2 ? 0.5f : 1.0f};
 	if(m_TimerTextContainer.Valid())
 		TextRender()->RenderTextContainer(m_TimerTextContainer, Color, TextRender()->DefaultTextOutlineColor().WithAlpha(0.15f), Rect.x + (Rect.w - m_TimerTextWidth) / 2, Rect.y + (Rect.h - m_TimerFont) / 2);
@@ -316,88 +292,6 @@ void CAxionOverlay::RenderCompactHud(float W)
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
 }
-bool CAxionOverlay::InvitationValid(const SInvitation &Invitation) const
-{
-	if(Invitation.m_Dismissed || time() >= Invitation.m_Expires ||
-		Invitation.m_Inviter < 0 || Invitation.m_Inviter >= MAX_CLIENTS)
-		return false;
-	const auto &Inviter = GameClient()->m_aClients[Invitation.m_Inviter];
-	return Inviter.m_Active && str_comp(Invitation.m_aName, Inviter.m_aName) == 0 &&
-		GameClient()->m_Teams.Team(Invitation.m_Inviter) == Invitation.m_Team;
-}
-
-bool CAxionOverlay::RespondToInvitation(bool Accept)
-{
-	if(Client()->State() != IClient::STATE_ONLINE || m_Editing)
-		return false;
-	auto &Invitation = m_aInvitations[g_Config.m_ClDummy];
-	if(!InvitationValid(Invitation))
-		return false;
-	if(Accept)
-	{
-		char aCommand[32];
-		str_format(aCommand, sizeof(aCommand), "/team %d", Invitation.m_Team);
-		GameClient()->m_Chat.SendChat(0, aCommand);
-	}
-	Invitation.m_Dismissed = true;
-	return true;
-}
-
-void CAxionOverlay::RenderInvitation(float W)
-{
-	m_InviteAccept = m_InviteDecline = {};
-	auto &Invitation = m_aInvitations[g_Config.m_ClDummy];
-	if(Invitation.m_Inviter < 0)
-		return;
-	const bool Valid = InvitationValid(Invitation);
-	Invitation.m_Animation += ((Valid ? 1.0f : 0.0f) - Invitation.m_Animation) * AxionTransition(Client()->RenderFrameTime());
-	if(!Valid && Invitation.m_Animation < 0.01f)
-	{
-		Invitation = {};
-		return;
-	}
-	char aText[128];
-	str_format(aText, sizeof(aText), "%s invited you to team %d", Invitation.m_aName, Invitation.m_Team);
-	const float Width = std::min(W, TextRender()->TextWidth(6, aText) + 38);
-	AxionHud::Record(AxionHud::INVITATION, {W / 2 - Width / 2, std::max((float)10,66/10.0f+4)+3, Width, 11}, W, 300);
-	CUIRect Rect = ModuleRect(AxionHud::INVITATION, W);
-	if(!g_Config.m_AxReduceMotion)
-		Rect.y -= 3 * (1 - Invitation.m_Animation);
-	const float Alpha = Invitation.m_Animation;
-	DrawSmoothPanel(Graphics(), Rect, m_Palette.m_Border.WithAlpha(Alpha * 0.65f), 3);
-	CUIRect Inner;
-	Rect.Margin(0.4f, &Inner);
-	DrawSmoothPanel(Graphics(), Inner, m_Palette.m_Background.WithAlpha(Alpha), 2.6f);
-	CUIRect Text = Inner;
-	Text.w -= 28;
-	TextRender()->TextColor(m_Palette.m_Text.WithAlpha(Alpha));
-	Ui()->DoLabel(&Text, aText, 6, TEXTALIGN_MC);
-	const CUIRect Accept = {Rect.x + Rect.w - 25, Rect.y + 1, 11, 9};
-	const CUIRect Decline = {Rect.x + Rect.w - 13, Rect.y + 1, 11, 9};
-	for(const auto &Button : {Accept, Decline})
-		DrawSmoothPanel(Graphics(), Button, m_Palette.m_Text.WithAlpha((m_Interactive && Button.Inside(m_Mouse) ? 0.18f : 0.07f) * Alpha), 2);
-	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-	Ui()->DoLabel(&Accept, FontIcon::CHECK, 6, TEXTALIGN_MC);
-	Ui()->DoLabel(&Decline, FontIcon::XMARK, 6, TEXTALIGN_MC);
-	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
-	CUIRect Progress = {Rect.x + 2, Rect.y + Rect.h - 1.1f, (Rect.w - 4) * std::clamp((Invitation.m_Expires - time()) / (float)(10 * time_freq()), 0.0f, 1.0f), 0.6f};
-	if(Progress.w > 0)
-		Progress.Draw(m_Palette.m_Text.WithAlpha(0.5f * Alpha), 0, 0);
-	if(Valid && !m_Editing)
-	{
-		m_InviteAccept = Accept;
-		m_InviteDecline = Decline;
-		if(m_Interactive && m_Press && !m_MusicRect.Inside(m_Mouse))
-		{
-			if(Accept.Inside(m_Mouse))
-				RespondToInvitation(true);
-			else if(Decline.Inside(m_Mouse))
-				RespondToInvitation(false);
-		}
-	}
-}
-
 bool CAxionOverlay::OnCursorMove(float X, float Y, IInput::ECursorType CursorType)
 {
 	if(!m_Editing && !((GameClient()->m_Chat.IsActive() || GameClient()->m_Scoreboard.CursorActive()) && !GameClient()->m_Menus.IsActive()))
@@ -422,7 +316,7 @@ bool CAxionOverlay::OnInput(const IInput::CEvent &Event)
 	}
 	if((m_Editing || ((GameClient()->m_Chat.IsActive() || GameClient()->m_Scoreboard.CursorActive()) && !GameClient()->m_Menus.IsActive())) && Event.m_Key == KEY_MOUSE_1)
 	{
-		const bool Capture = m_Editing || m_MusicRect.Inside(m_Mouse) || m_InviteAccept.Inside(m_Mouse) || m_InviteDecline.Inside(m_Mouse) || m_VolumeDrag;
+		const bool Capture = m_Editing || (g_Config.m_AxTimerPlayer && g_Config.m_AxTimerMusic && m_MusicRect.Inside(m_Mouse)) || m_VolumeDrag;
 		if(Event.m_Flags & IInput::FLAG_PRESS && Capture)
 		{
 			m_Down = m_Press = true;
@@ -455,7 +349,7 @@ void CAxionOverlay::RenderEditor(float W)
 		CUIRect Rect = ModuleRect(Module, W);
 		if(Module == AxionHud::MUSIC)
 			return m_MusicRect;
-		if(Module == AxionHud::SCOREBOARD || Module == AxionHud::INVITATION ||
+		if(Module == AxionHud::SCOREBOARD ||
 			(g_Config.m_AxNewHud && (Module == AxionHud::INFO || Module == AxionHud::FROZEN || Module == AxionHud::FROZENTEXT)))
 			Rect.x = std::clamp(Rect.x, 0.0f, std::max(0.0f, W - Rect.w));
 		if(Module == AxionHud::SCOREBOARD ||
@@ -466,7 +360,8 @@ void CAxionOverlay::RenderEditor(float W)
 
 	if(m_Drag >= 0 && !AxionHud::s_aVisible[m_Drag])
 		m_Drag = -1;
-	int Hover = m_Drag;
+	const bool ResetPosition = Input()->KeyPress(KEY_MOUSE_2);
+	int Hover = ResetPosition ? -1 : m_Drag;
 	float Smallest = W * H + 1;
 	if(Hover < 0)
 		for(int i = 0; i < AxionHud::COUNT; ++i)
@@ -484,6 +379,13 @@ void CAxionOverlay::RenderEditor(float W)
 		return;
 
 	const auto Module = static_cast<AxionHud::EModule>(Hover);
+	if(ResetPosition)
+	{
+		AxionHud::X(Module) = 0;
+		AxionHud::Y(Module) = 0;
+		m_Drag = -1;
+		return;
+	}
 	const CUIRect Rect = Bounds(Module);
 	if(m_Press && m_Down)
 	{
@@ -495,7 +397,7 @@ void CAxionOverlay::RenderEditor(float W)
 	if(m_Down && m_Drag == Hover && m_Mouse != m_DragStart)
 	{
 		const vec2 Target = m_DragPosition + (m_Mouse - m_DragStart);
-		const float Reserved = Module == AxionHud::MUSIC ? MUSIC_PANEL_GAP + MUSIC_PANEL_HEIGHT : 0;
+		const float Reserved = Module == AxionHud::MUSIC && g_Config.m_AxTimerPlayer && g_Config.m_AxTimerMusic ? TIMER_CONTROL_HEIGHT * g_Config.m_AxTimerSize / 100.0f : 0;
 		AxionHud::X(Module) = round_to_int((std::clamp(Target.x, 0.0f, std::max(0.0f, W - Rect.w)) - m_DragOrigin.x) * 10000.0f / W);
 		AxionHud::Y(Module) = round_to_int((std::clamp(Target.y, 0.0f, std::max(0.0f, H - Rect.h - Reserved)) - m_DragOrigin.y) * 10000.0f / H);
 	}
@@ -516,86 +418,106 @@ void CAxionOverlay::RenderEditor(float W)
 
 void CAxionOverlay::RenderMusic(float W)
 {
-	const float Width = m_TimerTextWidth + 10.0f;
-	const float Height = std::max(10.0f, m_TimerFont + 4);
-	constexpr float PanelWidth = MUSIC_PANEL_WIDTH, PanelHeight = MUSIC_PANEL_HEIGHT, Gap = MUSIC_PANEL_GAP;
-	AxionHud::Record(AxionHud::MUSIC, {W / 2 - Width / 2, 0, Width, Height}, W, 300);
-	const auto Anchor = ModuleRect(AxionHud::MUSIC, W);
-	const CUIRect Timer = {std::clamp(Anchor.x, 0.0f, W - Width),
-		std::clamp(Anchor.y, 0.0f, 300.0f - Height - Gap - PanelHeight), Width, Height};
-	const float Center = Timer.x + Timer.w / 2;
-	const float PanelX = std::clamp(Center - PanelWidth / 2, 0.0f, W - PanelWidth);
-	const float TimerBottom = Timer.y + Timer.h;
-	const float PanelY = TimerBottom + Gap;
-	const bool Hover = m_Interactive && (Timer.Inside(m_Mouse) || m_MusicRect.Inside(m_Mouse));
-	const float Target = !m_Editing && m_Interactive && (Hover || m_VolumeDrag) ? 1.0f : 0.0f;
-	if(m_Expansion != Target)
-		m_Expansion += (Target - m_Expansion) * AxionTransition(Client()->RenderFrameTime(), 180.0f);
-	if(!m_Interactive || m_Expansion < 0.005f)
-		m_Expansion = 0;
-	m_MusicRect = Timer;
-	const ColorRGBA White(0.96f, 0.96f, 0.96f, 1.0f);
-	const auto Panel = [&](CUIRect Rect, float Radius, float Alpha) {
-		DrawSmoothPanel(Graphics(), Rect, ColorRGBA(0.33f, 0.33f, 0.33f, Alpha), Radius);
-		Rect.Margin(0.45f, &Rect);
-		if(Rect.h > 0)
-			DrawSmoothPanel(Graphics(), Rect, ColorRGBA(0.055f, 0.055f, 0.055f, Alpha), std::max(0.0f, Radius - 0.45f));
-	};
-	if(m_Expansion > 0)
-	{
-		m_MusicRect = {PanelX, Timer.y, PanelWidth, Height + Gap + PanelHeight * m_Expansion};
-		const CUIRect Player = {PanelX, PanelY, PanelWidth, PanelHeight * m_Expansion};
-		Panel(Player, std::min(5.0f, Player.h / 2), m_Expansion);
-	}
-	DrawFramedPanel(Timer, ColorRGBA(0.33f, 0.33f, 0.33f, 1), ColorRGBA(0.055f, 0.055f, 0.055f, 1), &m_TimerPanel);
-	DrawTimerText(Timer, White);
+	const bool Styled = g_Config.m_AxTimerPlayer;
+	const bool Music = Styled && g_Config.m_AxTimerMusic && m_pMedia;
+	const float Scale = Styled ? g_Config.m_AxTimerSize / 100.0f : 1.0f;
+	const float LogoWidth = 19.0f * Scale * g_Config.m_AxTimerLogoSize / 100.0f;
+	const float TextWidth = std::max(m_TimerTextWidth, 31.0f * Scale);
+	const float Width = std::min(W, Styled ? LogoWidth + TextWidth + 15.0f * Scale : TextWidth + 8.0f);
+	const float Height = Styled ? 15.0f * Scale : 12.0f;
+	const float BottomHeight = TIMER_CONTROL_HEIGHT * Scale;
 
-	if(m_Expansion < 0.9f)
+	AxionHud::Record(AxionHud::MUSIC, {W / 2 - Width / 2, 0, Width, Height}, W, 300);
+	const CUIRect Anchor = ModuleRect(AxionHud::MUSIC, W);
+	const CUIRect Timer = {std::clamp(Anchor.x, 0.0f, std::max(0.0f, W - Width)),
+		std::clamp(Anchor.y, 0.0f, 300.0f - Height - (Music ? BottomHeight : 0.0f)), Width, Height};
+	const bool Hover = Music && m_Interactive && !m_Editing &&
+		(Timer.Inside(m_Mouse) || m_MusicRect.Inside(m_Mouse) || m_VolumeDrag);
+	if(!Music || !m_Interactive || m_Editing || !g_Config.m_AxTimerAnimate || g_Config.m_AxReduceMotion)
+		m_Expansion = Hover ? 1.0f : 0.0f;
+	else
+		m_Expansion = std::clamp(m_Expansion + Client()->RenderFrameTime() * (Hover ? 1.0f / 0.18f : -1.0f / 0.22f), 0.0f, 1.0f);
+	const float Open = m_Expansion * m_Expansion * (3.0f - 2.0f * m_Expansion);
+	const float ExtraWidth = std::min(W - Width, 16.0f * Scale * Open);
+	m_MusicRect = {std::clamp(Timer.x - ExtraWidth / 2.0f, 0.0f, std::max(0.0f, W - Width - ExtraWidth)),
+		Timer.y, Width + ExtraWidth, Height + BottomHeight * Open};
+
+	const ColorRGBA White(0.97f, 0.97f, 0.97f, 1.0f);
+	if(!Styled)
+	{
+		DrawTimerText(Timer, White);
+		return;
+	}
+
+	const float Radius = g_Config.m_AxTimerRadius * Scale / 10.0f;
+	const float Opacity = g_Config.m_AxTimerOpacity / 100.0f;
+	const float Border = 0.42f + 0.24f * Open;
+	const float Stroke = 0.45f * Scale;
+	DrawSmoothPanel(Graphics(), m_MusicRect, ColorRGBA(Border, Border, Border, Opacity), Radius);
+	CUIRect Inside;
+	m_MusicRect.Margin(Stroke, &Inside);
+	DrawSmoothPanel(Graphics(), Inside, ColorRGBA(0.025f, 0.025f, 0.025f, (0.76f + 0.17f * Open) * Opacity), std::max(0.0f, Radius - Stroke));
+
+	const float Left = m_MusicRect.x + 5.0f * Scale;
+	const float Top = Timer.y;
+	const float LogoHeight = std::min(Height - 3.0f * Scale, LogoWidth / 3.0f);
+	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(White);
+	const IGraphics::CQuadItem Logo(Left, Top + (Height - LogoHeight) / 2, LogoWidth, LogoHeight);
+	Graphics()->QuadsDrawTL(&Logo, 1);
+	Graphics()->QuadsEnd();
+	Graphics()->SetColor(1, 1, 1, 1);
+
+	const float DividerX = Left + LogoWidth + 3.0f * Scale;
+	const CUIRect Divider = {DividerX, Top + Height * 0.25f, Stroke, Height * 0.5f};
+	Divider.Draw(White.WithAlpha(0.46f), 0, 0);
+	const CUIRect Text = {DividerX + 2.0f * Scale, Top, TextWidth, Height};
+	DrawTimerText(Text, White);
+
+	if(!Music)
 		return;
 	m_pMedia->SnapshotIfChanged(m_Media, m_MediaRevision);
-	const float Alpha = std::clamp((m_Expansion - 0.9f) / 0.1f, 0.0f, 1.0f);
-	const auto Pointer = [&](float Edge, float Direction) {
-		const float Tip = Edge + Direction * 2.6f;
-		const IGraphics::CFreeformItem Outline(Center - 3.0f, Edge - Direction * 0.35f,
-			Center + 3.0f, Edge - Direction * 0.35f, Center, Tip, Center, Tip);
-		const IGraphics::CFreeformItem Fill(Center - 2.4f, Edge - Direction * 0.5f,
-			Center + 2.4f, Edge - Direction * 0.5f, Center, Tip - Direction * 0.55f, Center, Tip - Direction * 0.55f);
-		Graphics()->TextureClear();
-		Graphics()->QuadsBegin();
-		Graphics()->SetColor(0.33f, 0.33f, 0.33f, Alpha);
-		Graphics()->QuadsDrawFreeform(&Outline, 1);
-		Graphics()->SetColor(0.055f, 0.055f, 0.055f, Alpha);
-		Graphics()->QuadsDrawFreeform(&Fill, 1);
-		Graphics()->QuadsEnd();
-		Graphics()->SetColor(1, 1, 1, 1);
-	};
-	Pointer(TimerBottom, 1.0f);
-	Pointer(PanelY, -1.0f);
-	const CUIRect Play = {PanelX + 37, PanelY + 4, 14, 14};
-	const CUIRect Previous = {Play.x - 22, Play.y, 14, 14};
-	const CUIRect Next = {Play.x + 22, Play.y, 14, 14};
-	const CUIRect Speaker = {PanelX + 7, PanelY + 21, 12, 9};
-	m_VolumeRect = {PanelX + 23, Speaker.y, PanelWidth - 33, 9};
-
+	const bool VolumeAvailable = m_Media.m_Volume >= 0.0f;
+	if(!VolumeAvailable)
+		m_AppliedVolume = -1;
+	else if(g_Config.m_AxTimerVolume >= 0 &&
+		(m_VolumeSource != m_Media.m_Source || m_AppliedVolume != g_Config.m_AxTimerVolume))
+	{
+		m_VolumeSource = m_Media.m_Source;
+		m_AppliedVolume = g_Config.m_AxTimerVolume;
+		m_pMedia->Volume(m_AppliedVolume / 100.0f);
+	}
+	if(Open <= 0.75f)
+		return;
+	const float Alpha = std::clamp((Open - 0.75f) / 0.25f, 0.0f, 1.0f);
+	const float Button = 9.0f * Scale;
+	const CUIRect Play = {m_MusicRect.x + m_MusicRect.w - Button - 2.0f * Scale, Top + (Height - Button) / 2, Button, Button};
+	const float TrackWidth = 25.0f * Scale;
+	const float RowY = Top + Height + (BottomHeight * Open - Button) / 2;
+	m_VolumeRect = {m_MusicRect.Center().x - TrackWidth / 2, RowY, TrackWidth, Button};
+	const CUIRect Previous = {m_VolumeRect.x - Button - 2.0f * Scale, RowY, Button, Button};
+	const CUIRect Next = {m_VolumeRect.x + TrackWidth + 2.0f * Scale, RowY, Button, Button};
+	const bool ControlsReady = Open >= 0.85f;
 	const auto Icon = [&](const CUIRect &Rect, const char *pIcon, bool Enabled) {
-		if(Rect.Inside(m_Mouse) && Enabled && m_Interactive)
-			Rect.Draw(White.WithAlpha(0.14f * Alpha), IGraphics::CORNER_ALL, 2);
-		TextRender()->TextColor(White.WithAlpha(Alpha * (Enabled ? 1.0f : 0.25f)));
+		if(ControlsReady && Hover && Enabled && Rect.Inside(m_Mouse))
+			Rect.Draw(White.WithAlpha(0.12f * Alpha), IGraphics::CORNER_ALL, 2 * Scale);
+		TextRender()->TextColor(White.WithAlpha(Alpha * (Enabled ? 1.0f : 0.28f)));
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-		Ui()->DoLabel(&Rect, pIcon, 7.0f, TEXTALIGN_MC);
+		Ui()->DoLabel(&Rect, pIcon, 4.8f * Scale, TEXTALIGN_MC);
 		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	};
-	Play.Draw(White.WithAlpha(0.12f * Alpha), IGraphics::CORNER_ALL, 3);
+	if(ControlsReady)
+	{
+		const CUIRect PlayDivider = {Play.x - Scale, Divider.y, Stroke, Divider.h};
+		PlayDivider.Draw(White.WithAlpha(0.46f * Alpha), 0, 0);
+		Icon(Play, m_Media.m_Playing ? FontIcon::PAUSE : FontIcon::PLAY, m_Media.m_CanPause);
+	}
 	Icon(Previous, FontIcon::BACKWARD_STEP, m_Media.m_CanPrevious);
-	Icon(Play, m_Media.m_Playing ? FontIcon::PAUSE : FontIcon::PLAY, m_Media.m_CanPause);
 	Icon(Next, FontIcon::FORWARD_STEP, m_Media.m_CanNext);
-	Icon(Speaker, m_Media.m_Volume == 0 ? "\uF6A9" : "\uF028", m_Media.m_Volume >= 0);
 
-	const auto Fraction = [&](const CUIRect &Rect) { return std::clamp((m_Mouse.x - Rect.x) / Rect.w, 0.0f, 1.0f); };
-	if(!m_VolumeDrag)
-		m_DisplayVolume = m_Media.m_Volume;
-	if(m_Interactive && m_Press)
+	if(Hover && ControlsReady && m_Press)
 	{
 		if(Previous.Inside(m_Mouse) && m_Media.m_CanPrevious)
 			m_pMedia->Action(-1);
@@ -603,36 +525,28 @@ void CAxionOverlay::RenderMusic(float W)
 			m_pMedia->Action(0);
 		else if(Next.Inside(m_Mouse) && m_Media.m_CanNext)
 			m_pMedia->Action(1);
-		else if(Speaker.Inside(m_Mouse) && m_Media.m_Volume >= 0)
-		{
-			if(m_Media.m_Volume > 0)
-				m_PreMuteVolume = m_Media.m_Volume;
-			m_pMedia->Volume(m_Media.m_Volume > 0 ? 0.0f : m_PreMuteVolume);
-		}
-		else if(m_VolumeRect.Inside(m_Mouse) && m_Media.m_Volume >= 0)
+		else if(m_VolumeRect.Inside(m_Mouse) && VolumeAvailable)
 			m_VolumeDrag = true;
 	}
-	if(m_VolumeDrag && m_Down)
+	if(m_VolumeDrag && m_Down && VolumeAvailable)
 	{
-		const float Volume = Fraction(m_VolumeRect);
-		if(Volume != m_DisplayVolume)
-			m_pMedia->Volume(Volume);
-		m_DisplayVolume = Volume;
+		const float Fraction = std::clamp((m_Mouse.x - m_VolumeRect.x) / TrackWidth, 0.0f, 1.0f);
+		g_Config.m_AxTimerVolume = round_to_int(Fraction * 100.0f);
+		if(m_AppliedVolume != g_Config.m_AxTimerVolume)
+		{
+			m_AppliedVolume = g_Config.m_AxTimerVolume;
+			m_pMedia->Volume(m_AppliedVolume / 100.0f);
+		}
 	}
-	const auto Slider = [&](const CUIRect &Rect, float Value, bool Enabled, float Thickness) {
-		Value = std::clamp(Value, 0.0f, 1.0f);
-		const float Y = Rect.y + Rect.h / 2;
-		const float Opacity = Alpha * (Enabled ? 1.0f : 0.35f);
-		const CUIRect Track = {Rect.x, Y - Thickness / 2, Rect.w, Thickness};
-		DrawSmoothPanel(Graphics(), Track, White.WithAlpha(0.22f * Opacity), Thickness / 2);
-		CUIRect Fill = Track;
-		Fill.w *= Value;
-		if(Fill.w > 0)
-			DrawSmoothPanel(Graphics(), Fill, White.WithAlpha(Opacity), std::min(Thickness / 2, Fill.w / 2));
-		const CUIRect Thumb = {Rect.x + Rect.w * Value - 1.35f, Y - 1.35f, 2.7f, 2.7f};
-		DrawSmoothPanel(Graphics(), Thumb, White.WithAlpha(Opacity), 1.35f);
-	};
-	Slider(m_VolumeRect, m_DisplayVolume, m_Media.m_Volume >= 0, 1.5f);
+	const float Level = g_Config.m_AxTimerVolume < 0 ? std::max(0.0f, m_Media.m_Volume) : g_Config.m_AxTimerVolume / 100.0f;
+	const float TrackAlpha = Alpha * (VolumeAvailable ? 1.0f : 0.35f);
+	const float Y = m_VolumeRect.Center().y;
+	const CUIRect Track = {m_VolumeRect.x, Y - 0.55f * Scale, TrackWidth, 1.1f * Scale};
+	const CUIRect Filled = {Track.x, Track.y, Track.w * Level, Track.h};
+	const CUIRect Thumb = {Track.x + Filled.w - Scale, Y - Scale, 2 * Scale, 2 * Scale};
+	DrawSmoothPanel(Graphics(), Track, White.WithAlpha(0.23f * TrackAlpha), Track.h / 2);
+	DrawSmoothPanel(Graphics(), Filled, White.WithAlpha(TrackAlpha), Track.h / 2);
+	DrawSmoothPanel(Graphics(), Thumb, White.WithAlpha(TrackAlpha), Scale);
 }
 
 void CAxionOverlay::OnRender()
@@ -661,21 +575,34 @@ void CAxionOverlay::OnRender()
 	Graphics()->MapScreenToSize(W, 300);
 	if(g_Config.m_AxNewHud && g_Config.m_ClShowhud && GameClient()->m_Snap.m_pGameInfoObj)
 		RenderCompactHud(W);
-	if(g_Config.m_ClShowhud)
-		RenderInvitation(W);
 	const bool ShowTimer = g_Config.m_AxNewHud ? g_Config.m_AxNewHudTimer : g_Config.m_ClShowhudTimer;
-	if(ShowTimer && g_Config.m_ClShowhud)
+	const bool MediaEnabled = ShowTimer && g_Config.m_ClShowhud && g_Config.m_AxTimerPlayer && g_Config.m_AxTimerMusic;
+	if(m_pMedia && MediaEnabled != m_MediaEnabled)
 	{
-		if(!m_pMedia && !m_Editing)
+		m_pMedia->SetEnabled(MediaEnabled);
+		m_MediaEnabled = MediaEnabled;
+		m_AppliedVolume = -1;
+	}
+	if(!MediaEnabled)
+		m_VolumeDrag = false;
+	if(ShowTimer && g_Config.m_ClShowhud && GameClient()->m_Snap.m_pGameInfoObj)
+	{
+		if(MediaEnabled && !m_pMedia && !m_Editing)
+		{
 			m_pMedia = std::make_unique<CAxionMedia>();
+			m_MediaEnabled = true;
+		}
 		UpdateTimerText();
 		RenderMusic(W);
 	}
 	else
+	{
 		m_MusicRect = {};
+		m_Expansion = 0.0f;
+	}
 	if(m_Editing)
 		RenderEditor(W);
-	if(Interactive && !GameClient()->m_AxionNetwork.DrawsInviteCursor())
+	if(Interactive)
 		RenderTools()->RenderCursor(m_Mouse, 12);
 	Graphics()->MapScreen(Screen);
 	m_Press = false;

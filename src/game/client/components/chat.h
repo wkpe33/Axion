@@ -44,9 +44,6 @@ class CChat : public CComponent
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_SearchInput;
 	bool m_SearchActive = false;
-	CUIRect m_AxionTargetRect{};
-	float m_AxionTargetSlide = 0.0f;
-	bool AxionTargetAvailable() const;
 	void SetHistorySearch(bool Active);
 	class CLine
 	{
@@ -62,7 +59,6 @@ class CChat : public CComponent
 		bool m_Visible = false;
 		float m_VisibleOffset = 0;
 		bool m_Initialized;
-		bool m_Axion = false;
 		int64_t m_Time;
 		float m_aYOffset[2];
 		int m_ClientId;
@@ -226,7 +222,6 @@ public:
 	static constexpr float MESSAGE_TEE_PADDING_RIGHT = 0.5f;
 
 	bool IsActive() const { return m_Mode != MODE_NONE; }
-	void AddAxionLine(const char *pName, const char *pText);
 	void AddLine(int ClientId, int Team, const char *pLine);
 	void EnableMode(int Team);
 	void DisableMode();

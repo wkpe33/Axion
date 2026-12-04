@@ -2866,3 +2866,33 @@ Could not check for updates
 
 Axion menu redesign
 == Новое оформление меню Axion
+
+Timer Player
+== Таймер-плеер
+
+Enable Timer Player
+== Включить таймер-плеер
+
+Music controls
+== Управление музыкой
+
+Animate Timer Player
+== Анимация таймера-плеера
+
+Panel size
+== Размер панели
+
+Corner rounding
+== Скругление углов
+
+Logo size
+== Размер логотипа
+
+Music volume
+== Громкость музыки
+
+Move timer in HUD editor
+== Переместить таймер в редакторе HUD
+
+Global chat
+== Общий

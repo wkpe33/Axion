@@ -1,24 +1,6 @@
-#include <engine/shared/axion_invitation.h>
-
 #include <game/client/components/axion_theme.h>
 
 #include <gtest/gtest.h>
-
-TEST(AxionInvitation, OnlyExactStockServerMessageWithMatchingTeamIsAccepted)
-{
-	SAxionInvitation Invite;
-	ASSERT_TRUE(AxionParseInvitation("'wkpe' invited you to team 44. Use /team 44 to join.", Invite, 64));
-	EXPECT_EQ(Invite.m_Name, "wkpe");
-	EXPECT_EQ(Invite.m_Team, 44);
-	EXPECT_FALSE(AxionParseInvitation("wkpe invited you to team 44", Invite, 64));
-	EXPECT_FALSE(AxionParseInvitation("'wkpe' invited you to team 44. Use /team 45 to join.", Invite, 64));
-	EXPECT_FALSE(AxionParseInvitation("'wkpe' invited you to team 0. Use /team 0 to join.", Invite, 64));
-	EXPECT_FALSE(AxionParseInvitation("'wkpe' invited you to team 64. Use /team 64 to join.", Invite, 64));
-	EXPECT_FALSE(AxionParseInvitation("'wkpe' invited you to team 999999999999999999999999. Use /team 44 to join.", Invite, 64));
-	EXPECT_FALSE(AxionParseInvitation("'wkpe' invited you to team 44. Use /team 44 to join. extra", Invite, 64));
-	ASSERT_TRUE(AxionParseInvitation("'a'b' invited you to team 2. Use /team 2 to join.", Invite, 64));
-	EXPECT_EQ(Invite.m_Name, "a'b");
-}
 
 TEST(AxionTheme, PaletteContrastAndReducedMotion)
 {

@@ -625,9 +625,6 @@ protected:
 	// found in menus_settings_credits.cpp
 	void RenderSettingsCredits(CUIRect MainView);
 	void RenderSettingsAxion(CUIRect MainView);
-	void RenderAxionInviteButton(CUIRect &Bar);
-	static CUi::EPopupMenuFunctionResult PopupAxionInvite(void *pContext, CUIRect View, bool Active);
-	SPopupMenuId m_AxionInvitePopup;
 
 	// found in menus_settings_ddnet.cpp
 	void RenderSettingsDDNet(CUIRect MainView);
@@ -721,7 +718,6 @@ public:
 
 	bool IsActive() const { return m_MenuActive; }
 	void SetActive(bool Active);
-	void ConnectAxionInvite(const char *pAddress);
 
 	void OnInterfacesInit(CGameClient *pClient) override;
 	void OnInit() override;

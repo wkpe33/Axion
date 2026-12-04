@@ -186,7 +186,6 @@ void CGameClient::OnConsoleInit()
 					      &m_AxionOverlay,
 					      &m_Motd,
 					      &m_Menus,
-					      &m_AxionNetwork,
 					      &m_Tooltips,
 					      &m_Scripting, // TClient
 					      &m_KeyBinder,
@@ -197,7 +196,6 @@ void CGameClient::OnConsoleInit()
 	m_vpInput.insert(m_vpInput.end(), {&m_KeyBinder, // this will take over all input when we want to bind a key
 						  &m_Binds.m_SpecialBinds,
 						  &m_GameConsole,
-						  &m_AxionNetwork,
 						  &m_AxionOverlay,
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
 						  &m_Scoreboard,
@@ -1212,12 +1210,6 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 		CNetMsg_Sv_ChangeInfoCooldown *pMsg = (CNetMsg_Sv_ChangeInfoCooldown *)pRawMsg;
 		m_aNextChangeInfo[Conn] = pMsg->m_WaitUntil;
 		return;
-	}
-
-	if(MsgId == NETMSGTYPE_SV_CHAT)
-	{
-		const auto *pChat = static_cast<const CNetMsg_Sv_Chat *>(pRawMsg);
-		if(pChat->m_ClientId == -1) m_AxionOverlay.NotifyTeamInvitation(pChat->m_pMessage,Conn);
 	}
 
 	if(Dummy)
