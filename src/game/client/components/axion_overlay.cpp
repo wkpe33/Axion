@@ -23,7 +23,7 @@
 
 namespace
 {
-constexpr float TIMER_CONTROL_HEIGHT = 12.0f;
+constexpr float TIMER_CONTROL_HEIGHT = 15.0f;
 
 // Geometry antialiasing: one physical-pixel alpha fringe, independent of MSAA.
 void DrawSmoothPanel(IGraphics *pGraphics, const CUIRect &Rect, ColorRGBA Color, float Radius, int Container = -1)
@@ -438,7 +438,7 @@ void CAxionOverlay::RenderMusic(float W)
 	else
 		m_Expansion = std::clamp(m_Expansion + Client()->RenderFrameTime() * (Hover ? 1.0f / 0.18f : -1.0f / 0.22f), 0.0f, 1.0f);
 	const float Open = m_Expansion * m_Expansion * (3.0f - 2.0f * m_Expansion);
-	const float ExtraWidth = std::min(W - Width, 16.0f * Scale * Open);
+	const float ExtraWidth = std::min(W - Width, 21.0f * Scale * Open);
 	m_MusicRect = {std::clamp(Timer.x - ExtraWidth / 2.0f, 0.0f, std::max(0.0f, W - Width - ExtraWidth)),
 		Timer.y, Width + ExtraWidth, Height + BottomHeight * Open};
 
@@ -491,7 +491,7 @@ void CAxionOverlay::RenderMusic(float W)
 	if(Open <= 0.75f)
 		return;
 	const float Alpha = std::clamp((Open - 0.75f) / 0.25f, 0.0f, 1.0f);
-	const float Button = 9.0f * Scale;
+	const float Button = 13.125f * Scale;
 	const CUIRect Play = {m_MusicRect.x + m_MusicRect.w - Button - 2.0f * Scale, Top + (Height - Button) / 2, Button, Button};
 	const float TrackWidth = 25.0f * Scale;
 	const float RowY = Top + Height + (BottomHeight * Open - Button) / 2;
@@ -504,7 +504,7 @@ void CAxionOverlay::RenderMusic(float W)
 			Rect.Draw(White.WithAlpha(0.12f * Alpha), IGraphics::CORNER_ALL, 2 * Scale);
 		TextRender()->TextColor(White.WithAlpha(Alpha * (Enabled ? 1.0f : 0.28f)));
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-		Ui()->DoLabel(&Rect, pIcon, 4.8f * Scale, TEXTALIGN_MC);
+		Ui()->DoLabel(&Rect, pIcon, 7.25f * Scale, TEXTALIGN_MC);
 		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	};
