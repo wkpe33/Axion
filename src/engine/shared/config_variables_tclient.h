@@ -309,3 +309,9 @@ MACRO_CONFIG_INT(AxStartupAnimation, ax_startup_animation, 1, 0, 1, CFGFLAG_CLIE
 MACRO_CONFIG_INT(AxUiAnimations, ax_ui_animations, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate menu controls")
 
 MACRO_CONFIG_INT(AxRedesignedMenu, ax_redesigned_menu, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use redesigned Axion menus")
+
+// Fake ping changes snapshot acknowledgements, so the server and other players see it.
+MACRO_CONFIG_INT(AxFakePing, ax_fake_ping, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable inflated server-visible ping (cannot go below real latency)")
+MACRO_CONFIG_INT(AxFakePingMin, ax_fake_ping_min, 350, 0, 999, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Minimum target ping in milliseconds; equal limits give a fixed target")
+MACRO_CONFIG_INT(AxFakePingMax, ax_fake_ping_max, 400, 0, 999, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Maximum target ping in milliseconds")
+MACRO_CONFIG_INT(AxFakePingInterval, ax_fake_ping_interval, 2000, 1000, 10000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Time between random ping targets in milliseconds")

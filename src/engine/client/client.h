@@ -118,6 +118,9 @@ class CClient : public IClient, public CDemoPlayer::IListener
 	bool m_EditorActive = false;
 
 	int m_aAckGameTick[NUM_DUMMIES] = {-1, -1};
+	int m_FakePingRealLatency = 0;
+	int m_FakePingTarget = 0;
+	int64_t m_FakePingNextChange = 0;
 	int m_aCurrentRecvTick[NUM_DUMMIES] = {0, 0};
 	int m_aRconAuthed[NUM_DUMMIES] = {0, 0};
 	char m_aRconUsername[64] = "";

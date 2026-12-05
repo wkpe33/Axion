@@ -380,6 +380,19 @@ void CClient::SendInput()
 	if(m_aPredTick[g_Config.m_ClDummy] <= 0)
 		return;
 
+	if(!g_Config.m_AxFakePing)
+		m_FakePingNextChange = 0;
+	else if(Now >= m_FakePingNextChange ||
+		m_FakePingTarget < std::min(g_Config.m_AxFakePingMin, g_Config.m_AxFakePingMax) ||
+		m_FakePingTarget > std::max(g_Config.m_AxFakePingMin, g_Config.m_AxFakePingMax))
+	{
+		const int Min = std::min(g_Config.m_AxFakePingMin, g_Config.m_AxFakePingMax);
+		const int Max = std::max(g_Config.m_AxFakePingMin, g_Config.m_AxFakePingMax);
+		m_FakePingTarget = Min + (int)(random_float() * (Max - Min + 1));
+		m_FakePingTarget = std::min(m_FakePingTarget, Max);
+		m_FakePingNextChange = Now + (int64_t)g_Config.m_AxFakePingInterval * time_freq() / 1000;
+	}
+
 	bool Force = false;
 	// fetch input
 	for(int Dummy = 0; Dummy < NUM_DUMMIES; Dummy++)
@@ -395,7 +408,22 @@ void CClient::SendInput()
 		{
 			// pack input
 			CMsgPacker Msg(NETMSG_INPUT, true);
-			Msg.AddInt(m_aAckGameTick[i]);
+			int AckTick = m_aAckGameTick[i];
+			if(g_Config.m_AxFakePing && AckTick >= 0 && m_aReceivedSnapshots[i] > 2)
+			{
+				// Delay only the acknowledgement. Input and local snapshot processing stay current.
+				const int Delay = std::max(0, m_FakePingTarget - m_FakePingRealLatency);
+				const int64_t Cutoff = Now - (int64_t)Delay * time_freq() / 1000;
+				for(auto *pSnap = m_aSnapshotStorage[i].m_pLast; pSnap; pSnap = pSnap->m_pPrev)
+				{
+					if(pSnap->m_Tick <= AckTick && (pSnap->m_Tagtime <= Cutoff || !pSnap->m_pPrev))
+					{
+						AckTick = pSnap->m_Tick;
+						break;
+					}
+				}
+			}
+			Msg.AddInt(AckTick);
 			Msg.AddInt(m_aPredTick[g_Config.m_ClDummy]);
 			Msg.AddInt(Size);
 
@@ -520,6 +548,11 @@ void CClient::OnEnterGame(bool Dummy)
 
 	// reset times
 	m_aAckGameTick[Dummy] = -1;
+	if(Dummy == CONN_MAIN)
+	{
+		m_FakePingRealLatency = 0;
+		m_FakePingNextChange = 0;
+	}
 	m_aCurrentRecvTick[Dummy] = 0;
 	m_aPrevGameTick[Dummy] = 0;
 	m_aCurGameTick[Dummy] = 0;
@@ -1702,6 +1735,7 @@ void CClient::ProcessServerInfo(int RawType, NETADDR *pFrom, const void *pData, 
 			if(ValidPong)
 			{
 				int LatencyMs = (time_get() - m_CurrentServerCurrentPingTime) * 1000 / time_freq();
+				m_FakePingRealLatency = LatencyMs;
 				m_ServerBrowser.SetCurrentServerPing(ServerAddress(), LatencyMs);
 				m_CurrentServerPingInfoType = SavedType;
 				m_CurrentServerCurrentPingTime = -1;
@@ -2068,6 +2102,7 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 			if(m_ServerCapabilities.m_PingEx && m_CurrentServerCurrentPingTime >= 0 && *pId == m_CurrentServerPingUuid)
 			{
 				int LatencyMs = (time_get() - m_CurrentServerCurrentPingTime) * 1000 / time_freq();
+				m_FakePingRealLatency = LatencyMs;
 				m_ServerBrowser.SetCurrentServerPing(ServerAddress(), LatencyMs);
 				m_CurrentServerCurrentPingTime = -1;
 
@@ -2395,6 +2430,9 @@ void CClient::ProcessServerPacket(CNetChunk *pPacket, int Conn, bool Dummy)
 						PurgeTick = m_aapSnapshots[Conn][SNAP_PREV]->m_Tick;
 					if(m_aapSnapshots[Conn][SNAP_CURRENT] && m_aapSnapshots[Conn][SNAP_CURRENT]->m_Tick < PurgeTick)
 						PurgeTick = m_aapSnapshots[Conn][SNAP_CURRENT]->m_Tick;
+					// Keep enough history for any configured fake-ping target, including increases.
+					if(g_Config.m_AxFakePing)
+						PurgeTick = std::min(PurgeTick, GameTick - 2 * GameTickSpeed());
 					m_aSnapshotStorage[Conn].PurgeUntil(PurgeTick);
 
 					// create a verified and unpacked snapshot

@@ -258,6 +258,18 @@ void CMenus::RenderSettingsAxion(CUIRect View)
 	{
 		CUIRect Panel = BeginPanel(Left, 68.0f, Localize("Prediction"));
 		Check(Panel, Localize("Predict moving tiles (Ego)"), g_Config.m_AxMovingTilePrediction);
+		Panel = BeginPanel(Left, 190.0f, Localize("Fake ping"));
+		Check(Panel, Localize("Enable fake ping"), g_Config.m_AxFakePing);
+		const auto PingSlider = [&](int &Value, const char *pLabel, int Min, int Max) {
+			Panel.HSplitTop(23, &Row, &Panel);
+			Ui()->DoScrollbarOption(&Value, &Value, &Row, pLabel, Min, Max, &CUi::ms_LinearScrollbarScale, 0, " ms");
+		};
+		PingSlider(g_Config.m_AxFakePingMin, Localize("Minimum ping"), 0, 999);
+		PingSlider(g_Config.m_AxFakePingMax, Localize("Maximum ping"), 0, 999);
+		PingSlider(g_Config.m_AxFakePingInterval, Localize("Randomization interval"), 1000, 10000);
+		Panel.HSplitTop(30, &Row, &Panel);
+		Ui()->DoLabel(&Row, Localize("Cannot go below real ping. TAB updates with a delay."), 11.0f, TEXTALIGN_ML);
+
 	}
 	else if(s_Tab == 2)
 	{
